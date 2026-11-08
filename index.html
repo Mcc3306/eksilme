@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vardiya Eksilme Listesi V1.0.2</title>
+    <title>Vardiya Eksilme Listesi V1.0.3</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -160,7 +160,7 @@
     <div class="container">
         <div class="header" style="position: relative;">
             <div class="corner-badge"><i class="fas fa-shield-alt"></i></div>
-            <h1><i class="fas fa-shield-alt"></i> 3'üncü Vardiya Eksilme Listesi Programı <span style="font-size: 13px; opacity: 0.8; font-weight: 600; white-space: nowrap;">V1.0.2</span></h1>
+            <h1><i class="fas fa-shield-alt"></i> 3'üncü Vardiya Eksilme Listesi Programı <span style="font-size: 13px; opacity: 0.8; font-weight: 600; white-space: nowrap;">V1.0.3</span></h1>
             <p>⚜️ Eksilme listesi sorumlusu en saf duyguların sahibidir. ⚜️</p>
             <p style="font-size: 12px; opacity: 0.75; margin-top: 0.25rem;">— Nikola TESLA</p>
             <button class="logout-btn" onclick="logout()">🔐 ÇIKIŞ</button>
@@ -460,6 +460,63 @@
 
         // Değişkenler
         let personData = [];
+
+        // ==== DB-GUVENLI-YAZMA-BASLA ====
+        // Supabase, veritabanı hatası olduğunda istisna FIRLATMAZ, { error } döndürür. Ayrıca yazma izni (RLS) yoksa
+        // hata vermeden 0 satır da değiştirebilir. Bu fonksiyon yazılan satırı geri okuyup ikisini de yakalar.
+        async function checkedWrite(label, builder, expectRows = true) {
+            const { data, error } = await builder.select();
+            if (error) throw new Error(`${label} kaydedilemedi: ${error.message}`);
+            if (expectRows && (!data || data.length === 0)) {
+                throw new Error(`${label} kaydedilemedi: veritabanı hiçbir satırı değiştirmedi (kayıt bulunamadı veya yazma izni yok).`);
+            }
+            return data || [];
+        }
+
+        // Puanlamayı "ya hepsi ya hiçbiri" mantığıyla yazar:
+        //  1) Güncel puanları veritabanından TAZE okur (başka telefonda değişmiş olabilir, ekrandaki eski veriye güvenmez)
+        //  2) Her kişinin yeni puanını yazar ve veritabanının geri döndürdüğü değeri doğrular
+        //  3) Vardiyayı "tamamlandı" işaretler ve bunu da doğrular
+        //  Herhangi bir adım başarısız olursa, o ana kadar yazılan puanlar eski haline geri alınır.
+        async function applyScoring(db, { shiftDate, memberIds, pointsData, avgPoints }) {
+            const { data: fresh, error: readErr } = await db.from('personel').select('id, rank, name, points');
+            if (readErr) throw new Error('Güncel puanlar okunamadı: ' + readErr.message);
+
+            const plan = [];
+            for (const p of fresh || []) {
+                const delta = memberIds.includes(p.id) ? (pointsData[p.id] || 0) : avgPoints;
+                if (delta !== 0) plan.push({ id: p.id, label: `${p.rank}. ${p.name}`, oldPoints: Number(p.points) || 0, delta });
+            }
+
+            const applied = [];
+            try {
+                for (const item of plan) {
+                    const expected = item.oldPoints + item.delta;
+                    applied.push(item); // yazmadan ÖNCE listeye al: yazma yarıda kesilse bile geri alma kapsasın
+                    const rows = await checkedWrite(`${item.label} puanı`, db.from('personel').update({ points: expected }).eq('id', item.id));
+                    if (Number(rows[0].points) !== expected) {
+                        throw new Error(`${item.label} puanı doğrulanamadı (beklenen ${expected}, veritabanındaki ${rows[0].points}).`);
+                    }
+                }
+                const done = await checkedWrite('Vardiya durumu', db.from('shifts_history').update({ members_with_points: pointsData, completed: true }).eq('date', shiftDate));
+                if (done[0].completed !== true) throw new Error('Vardiya "tamamlandı" olarak doğrulanamadı.');
+                return { updated: plan.length, total: (fresh || []).length };
+            } catch (err) {
+                const failedRollback = [];
+                for (const item of applied.reverse()) {
+                    try {
+                        await checkedWrite('Geri alma', db.from('personel').update({ points: item.oldPoints }).eq('id', item.id));
+                    } catch (e) {
+                        failedRollback.push(item.label);
+                    }
+                }
+                const note = failedRollback.length === 0
+                    ? 'Yazılan puanlar geri alındı, hiçbir puan kaydedilmedi. Tekrar deneyebilirsiniz.'
+                    : `⚠️ UYARI: Şu kişilerin puanı geri alınamadı: ${failedRollback.join(', ')}. Puan Durumu sekmesini kontrol edin, aynı vardiyayı tekrar puanlamayın.`;
+                throw new Error(err.message + '\n\n' + note);
+            }
+        }
+        // ==== DB-GUVENLI-YAZMA-BITIS ====
         let currentShiftDate = null;
         let currentFinalShiftDate = null;
         let currentFinalShift = null;
@@ -546,7 +603,7 @@
             if (!name) { alert('Lütfen ad-soyad girin'); return; }
             
             try {
-                await supabase.from('personel').insert([{ rank, name, color, points: initialPoints }]);
+                await checkedWrite('Personel', supabase.from('personel').insert([{ rank, name, color, points: initialPoints }]));
                 document.getElementById('inputName').value = '';
                 document.getElementById('inputInitialPoints').value = '0';
                 window.loadAllData();
@@ -624,7 +681,7 @@
             const points = parseInt(document.getElementById('editPoints').value) || 0;
             
             try {
-                await supabase.from('personel').update({ rank, name, color, points }).eq('id', editingPersonId);
+                await checkedWrite('Personel', supabase.from('personel').update({ rank, name, color, points }).eq('id', editingPersonId));
                 window.closeEditModal();
                 window.loadAllData();
                 alert('✅ Personel güncellendi');
@@ -636,7 +693,7 @@
         window.deletePerson = async function(id) {
             if (!confirm('Silmek istediğinize emin misiniz?')) return;
             try {
-                await supabase.from('personel').delete().eq('id', id);
+                await checkedWrite('Personel silme', supabase.from('personel').delete().eq('id', id));
                 window.loadAllData();
             } catch (e) {
                 alert('Hata: ' + e.message);
@@ -724,23 +781,23 @@
                 console.log('Kaydetme:', { date: currentShiftDate, members: finalMembersOrder, nobetci: currentShiftNobetci });
                 
                 // shift tablosuna kaydet (live vardiya) — sıra donmuş halde
-                await supabase.from('shift').upsert([{ id: 1, date: currentShiftDate, members: finalMembersOrder, nobetci: currentShiftNobetci }]);
+                await checkedWrite('Vardiya listesi', supabase.from('shift').upsert([{ id: 1, date: currentShiftDate, members: finalMembersOrder, nobetci: currentShiftNobetci }]));
                 
                 // shifts_history'ye de kaydet (puan girişi için)
                 const memberMap = {};
                 currentShiftMembers.forEach(id => memberMap[id] = 0);
                 
-                await supabase.from('shifts_history').upsert([{
+                await checkedWrite('Puan kaydı', supabase.from('shifts_history').upsert([{
                     date: currentShiftDate,
                     members_with_points: memberMap,
                     nobetci: currentShiftNobetci
-                }], { onConflict: 'date' });
+                }], { onConflict: 'date' }));
                 
                 alert('✅ Vardiya kaydedildi!\n' + currentShiftMembers.length + ' kişi seçildi.\n\nPuanlama sekmesine gidin ve puanları girin.');
                 window.renderPointsList();
                 window.switchTab('puan');
             } catch (e) {
-                alert('Hata: ' + e.message);
+                alert('❌ Hata: ' + e.message + '\n\nVardiya kaydı tamamlanamadı. Lütfen Kaydet\'e tekrar basın.');
                 console.error('SaveShift Error:', e);
             }
         };
@@ -760,7 +817,7 @@
             
             try {
                 // Vardiyayı shifts_history'den sil
-                await supabase.from('shifts_history').delete().eq('date', selectedPointTab);
+                await checkedWrite('Vardiya kaydı silme', supabase.from('shifts_history').delete().eq('date', selectedPointTab));
                 
                 alert('✅ Vardiya kaydı iptal edildi');
                 selectedPointTab = null;
@@ -940,40 +997,10 @@ Emin misiniz?
             }
             
             try {
-                // 1. Seçilenlere puan ekle
-                console.log('Step 1: Seçilenlere puan ekle...');
-                for (let id of memberIds) {
-                    const person = personData.find(p => p.id === id);
-                    if (person) {
-                        const newPoints = (person.points || 0) + pointsData[id];
-                        await supabase.from('personel').update({ points: newPoints }).eq('id', id);
-                        console.log(`${person.rank}. ${person.name}: ${person.points} + ${pointsData[id]} = ${newPoints}`);
-                    }
-                }
-                
-                // 2. Seçilmeyenlere ortalama puan ekle
-                console.log('Step 2: Seçilmeyenlere ortalama puan ekle...');
-                const allPersons = personData.filter(p => !memberIds.includes(p.id));
-                for (let p of allPersons) {
-                    const newPoints = (p.points || 0) + avgPoints;
-                    await supabase.from('personel').update({ points: newPoints }).eq('id', p.id);
-                    console.log(`${p.rank}. ${p.name}: ${p.points} + ${avgPoints} = ${newPoints}`);
-                }
-                
-                // 3. Geçmiş vardiyayı güncelle - completed = true
-                console.log('Step 3: Vardiyayı tamamlandı olarak işaretle...');
-                const { error } = await supabase.from('shifts_history').update({ 
-                    members_with_points: pointsData,
-                    completed: true 
-                }).eq('date', shiftDate);
-                
-                if (error) {
-                    console.error('UPDATE ERROR:', error);
-                    throw error;
-                }
-                
-                console.log('✅ Tüm işlemler başarılı!');
-                alert('✅ Puanlama kaydedildi!\n\nSeçilmeyenlere ' + avgPoints + ' puan eklendi');
+                // Tüm yazmalar "ya hepsi ya hiçbiri" mantığıyla yapılır ve her biri veritabanından doğrulanır (bkz. applyScoring)
+                const result = await applyScoring(supabase, { shiftDate, memberIds, pointsData, avgPoints });
+                console.log('✅ Tüm işlemler başarılı ve doğrulandı:', result);
+                alert('✅ Puanlama kaydedildi ve veritabanında doğrulandı!\n\n' + result.updated + ' kişinin puanı güncellendi.\nSeçilmeyenlere ' + avgPoints + ' puan eklendi');
                 
                 // 4. UI'yi yenile
                 selectedPointTab = null;
@@ -1002,35 +1029,16 @@ Emin misiniz?
             }
             
             try {
-                console.log('Step 1: Tüm seçilenlere 0 puan yaz...');
-                
-                // Tüm seçilenlere 0 puan
+                // Kimseye puan eklenmiyor (hepsi 0), sadece vardiya "tamamlandı" olarak işaretlenir.
+                // NOT: Eskiden burada seçilmeyenlerin puanı ekrandaki (eski olabilen) değerle yeniden yazılıyordu. Bu hiçbir şeyi
+                // değiştirmiyordu ama başka telefonda güncellenmiş puanın üzerine eski değeri yazabilirdi. Kaldırıldı.
                 const pointsData = {};
-                memberIds.forEach(id => {
-                    pointsData[id] = 0;
-                });
-                
-                // Seçilmeyenlere 0 puan (ortalama = 0)
-                console.log('Step 2: Seçilmeyenlere 0 puan yaz...');
-                const allPersons = personData.filter(p => !memberIds.includes(p.id));
-                for (let p of allPersons) {
-                    await supabase.from('personel').update({ points: p.points || 0 }).eq('id', p.id);
-                }
-                
-                // Vardiyayı completed = true ile işaretle
-                console.log('Step 3: Vardiyayı tamamlandı olarak işaretle...');
-                const { error } = await supabase.from('shifts_history').update({ 
-                    members_with_points: pointsData,
-                    completed: true 
-                }).eq('date', shiftDate);
-                
-                if (error) {
-                    console.error('UPDATE ERROR:', error);
-                    throw error;
-                }
-                
-                console.log('✅ Tüm işlemler başarılı!');
-                alert('✅ Vardiya boş bırakıldı (0 puan)');
+                memberIds.forEach(id => { pointsData[id] = 0; });
+
+                const done = await checkedWrite('Vardiya durumu', supabase.from('shifts_history').update({ members_with_points: pointsData, completed: true }).eq('date', shiftDate));
+                if (done[0].completed !== true) throw new Error('Vardiya "tamamlandı" olarak doğrulanamadı.');
+
+                alert('✅ Vardiya boş bırakıldı (0 puan) ve veritabanında doğrulandı');
                 
                 // UI'yi yenile
                 selectedPointTab = null;
@@ -1231,13 +1239,23 @@ Emin misiniz?
                 const newNonNobetciOrder = insertIntoPointGroup(nonNobetciIds, person);
                 const newMembers = nobetciId ? [...newNonNobetciOrder, nobetciId] : newNonNobetciOrder;
 
-                await supabase.from('shift').update({ members: newMembers }).eq('id', 1);
+                const oldMembers = currentFinalShift.members;
+                await checkedWrite('Vardiya listesi', supabase.from('shift').update({ members: newMembers }).eq('id', 1));
 
-                // shifts_history'deki puan kaydına da ekle (henüz puan verilmemiş, 0 ile başlar)
-                const { data: hist } = await supabase.from('shifts_history').select('members_with_points').eq('date', currentFinalShift.date).single();
-                if (hist) {
-                    const updatedPoints = { ...(hist.members_with_points || {}), [newId]: 0 };
-                    await supabase.from('shifts_history').update({ members_with_points: updatedPoints }).eq('date', currentFinalShift.date);
+                // shifts_history'deki puan kaydına da ekle (henüz puan verilmemiş, 0 ile başlar).
+                // İki tablo birlikte güncelleniyor: ikincisi başarısız olursa birincisi geri alınır, liste yarım kalmaz.
+                try {
+                    const { data: hist, error: histErr } = await supabase.from('shifts_history').select('members_with_points').eq('date', currentFinalShift.date).maybeSingle();
+                    if (histErr) throw new Error('Puan kaydı okunamadı: ' + histErr.message);
+                    if (hist) {
+                        const updatedPoints = { ...(hist.members_with_points || {}), [newId]: 0 };
+                        await checkedWrite('Puan kaydı', supabase.from('shifts_history').update({ members_with_points: updatedPoints }).eq('date', currentFinalShift.date));
+                    }
+                } catch (secondErr) {
+                    let note = 'Liste eski haline döndürüldü.';
+                    try { await checkedWrite('Geri alma', supabase.from('shift').update({ members: oldMembers }).eq('id', 1)); }
+                    catch (e) { note = '⚠️ Liste geri alınamadı, Nihai Liste ve Puanlama sekmelerini kontrol edin.'; }
+                    throw new Error(secondErr.message + '\n\n' + note);
                 }
 
                 window.renderFinalList();
@@ -1260,7 +1278,7 @@ Emin misiniz?
             if (!confirm(confirmText)) return;
 
             try {
-                await supabase.from('shift').update({ nobetci: newId }).eq('id', 1);
+                await checkedWrite('Nöbetçi', supabase.from('shift').update({ nobetci: newId }).eq('id', 1));
                 window.renderFinalList();
             } catch (e) {
                 alert('❌ Hata: ' + e.message);
@@ -1279,7 +1297,7 @@ Emin misiniz?
                 const frozenOrder = shuffleByPoints(nonNobetciPersons).map(p => p.id);
                 const newMembers = nobetciId ? [...frozenOrder, nobetciId] : frozenOrder;
 
-                await supabase.from('shift').update({ members: newMembers }).eq('id', 1);
+                await checkedWrite('Sıralama', supabase.from('shift').update({ members: newMembers }).eq('id', 1));
                 window.renderFinalList();
             } catch (e) {
                 alert('❌ Hata: ' + e.message);
@@ -1305,14 +1323,24 @@ Emin misiniz?
                 if (currentFinalShift.nobetci === id) {
                     updatePayload.nobetci = null;
                 }
-                await supabase.from('shift').update(updatePayload).eq('id', 1);
+                const oldMembers = currentFinalShift.members;
+                const oldNobetci = currentFinalShift.nobetci;
+                await checkedWrite('Vardiya listesi', supabase.from('shift').update(updatePayload).eq('id', 1));
 
-                // shifts_history'deki puan kaydından da çıkar
-                const { data: hist } = await supabase.from('shifts_history').select('members_with_points').eq('date', currentFinalShift.date).single();
-                if (hist && hist.members_with_points) {
-                    const updatedPoints = { ...hist.members_with_points };
-                    delete updatedPoints[id];
-                    await supabase.from('shifts_history').update({ members_with_points: updatedPoints }).eq('date', currentFinalShift.date);
+                // shifts_history'deki puan kaydından da çıkar (ikincisi başarısız olursa birincisi geri alınır)
+                try {
+                    const { data: hist, error: histErr } = await supabase.from('shifts_history').select('members_with_points').eq('date', currentFinalShift.date).maybeSingle();
+                    if (histErr) throw new Error('Puan kaydı okunamadı: ' + histErr.message);
+                    if (hist && hist.members_with_points) {
+                        const updatedPoints = { ...hist.members_with_points };
+                        delete updatedPoints[id];
+                        await checkedWrite('Puan kaydı', supabase.from('shifts_history').update({ members_with_points: updatedPoints }).eq('date', currentFinalShift.date));
+                    }
+                } catch (secondErr) {
+                    let note = 'Liste eski haline döndürüldü.';
+                    try { await checkedWrite('Geri alma', supabase.from('shift').update({ members: oldMembers, nobetci: oldNobetci }).eq('id', 1)); }
+                    catch (e) { note = '⚠️ Liste geri alınamadı, Nihai Liste ve Puanlama sekmelerini kontrol edin.'; }
+                    throw new Error(secondErr.message + '\n\n' + note);
                 }
 
                 if (currentFinalShift.nobetci === id) {

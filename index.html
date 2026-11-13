@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vardiya Eksilme Listesi V1.0.4</title>
+    <title>Vardiya Eksilme Listesi V1.0.5</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -160,7 +160,7 @@
     <div class="container">
         <div class="header" style="position: relative;">
             <div class="corner-badge"><i class="fas fa-shield-alt"></i></div>
-            <h1><i class="fas fa-shield-alt"></i> 3'üncü Vardiya Eksilme Listesi Programı <span style="font-size: 13px; opacity: 0.8; font-weight: 600; white-space: nowrap;">V1.0.4</span></h1>
+            <h1><i class="fas fa-shield-alt"></i> 3'üncü Vardiya Eksilme Listesi Programı <span style="font-size: 13px; opacity: 0.8; font-weight: 600; white-space: nowrap;">V1.0.5</span></h1>
             <p>⚜️ Eksilme listesi sorumlusu en saf duyguların sahibidir. ⚜️</p>
             <p style="font-size: 12px; opacity: 0.75; margin-top: 0.25rem;">— Nikola TESLA</p>
             <button class="logout-btn" onclick="logout()">🔐 ÇIKIŞ</button>
@@ -172,6 +172,7 @@
             <button class="tab-btn" onclick="switchTab('puan')"><i class="fas fa-star"></i> Puanlama</button>
             <button class="tab-btn" onclick="switchTab('durum')"><i class="fas fa-chart-bar"></i> Puan Durumu</button>
             <button class="tab-btn" onclick="switchTab('gecmis')"><i class="fas fa-history"></i> Geçmiş</button>
+            <button class="tab-btn" onclick="switchTab('izin')"><i class="fas fa-user-clock"></i> Günlük İzin</button>
             <button class="tab-btn" onclick="switchTab('nihai')"><i class="fas fa-check-circle"></i> Nihai Liste</button>
             <button class="tab-btn" onclick="switchTab('sikayet')"><i class="fas fa-comment-dots"></i> Dilek Şikayet</button>
         </div>
@@ -267,6 +268,23 @@
             <h2>Geçmiş Vardiyalar</h2>
             <div class="calendar-box" id="gecmisCalendar"></div>
             <div id="historyList"></div>
+        </div>
+
+        <!-- Günlük İzin -->
+        <div id="izin" class="tab-content">
+            <h2>Günlük İzin</h2>
+            <p style="font-size: 12px; color: #666; margin-bottom: 1rem;">Vardiyaya gelmeden günlük izin alan personele puan girilir. Girilen puan personelin güncel puanına eklenir.</p>
+            <div class="person-card" style="border-left: 5px solid #556B2F;">
+                <label style="font-size: 13px; font-weight: 600;">Personel</label>
+                <select id="izinPersonel" style="width: 100%; padding: 0.6rem; font-size: 16px; margin: 0.25rem 0 0.75rem 0;"></select>
+                <label style="font-size: 13px; font-weight: 600;">Tarih</label>
+                <input type="date" id="izinTarih" style="width: 100%; padding: 0.6rem; font-size: 16px; margin: 0.25rem 0 0.75rem 0; box-sizing: border-box;">
+                <label style="font-size: 13px; font-weight: 600;">Puan</label>
+                <input type="number" id="izinPuan" min="1" max="20" step="1" inputmode="numeric" placeholder="Puan girin" style="width: 100%; padding: 0.6rem; font-size: 16px; margin: 0.25rem 0 0.75rem 0; box-sizing: border-box;">
+                <button class="btn btn-primary" id="izinKaydetBtn" style="width: 100%;" onclick="saveIzin()">💾 Kaydet</button>
+            </div>
+            <h3 style="margin-top: 1.5rem;">İzin Geçmişi</h3>
+            <div id="izinList"></div>
         </div>
 
         <!-- Nihai Liste -->
@@ -591,6 +609,7 @@
             if (tabName === 'durum') window.renderDurumList();
             if (tabName === 'gecmis') { window.renderHistoryList(); window.renderCalendar('gecmis'); }
             if (tabName === 'nihai') window.renderFinalList();
+            if (tabName === 'izin') window.renderIzinTab();
         };
 
         // Personel Yönetimi
@@ -1118,7 +1137,7 @@ Emin misiniz?
                 document.getElementById('historyList').innerHTML = '<div class="empty-state">Hata: ' + e.message + '</div>';
             }
         };
-        // V1.0.4: Geçmiş kayıt puan düzenleme. SADECE shifts_history.members_with_points değişir, personel.points'e dokunulmaz.
+        // V1.0.5: Geçmiş kayıt puan düzenleme. SADECE shifts_history.members_with_points değişir, personel.points'e dokunulmaz.
         window.historyEditDate = null;
         window.startHistoryEdit = function(date) {
             window.historyEditDate = date;
@@ -1171,6 +1190,109 @@ Emin misiniz?
             } catch (e) {
                 alert('❌ Hata: ' + e.message);
                 console.error('saveHistoryEdit Error:', e);
+            }
+        };
+        // V1.0.5: Günlük İzin. Puan hem personel.points'e eklenir hem izin_history tablosuna kaydedilir.
+        function izinBugun() {
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+        window.izinBusy = false;
+
+        window.renderIzinTab = async function() {
+            const sel = document.getElementById('izinPersonel');
+            const keep = sel.value;
+            const sorted = [...personData].sort((a, b) => (rankOrder.indexOf(a.rank) - rankOrder.indexOf(b.rank)) || String(a.name).localeCompare(String(b.name), 'tr'));
+            sel.innerHTML = '<option value="">Personel seç...</option>' + sorted.map(p => `<option value="${p.id}">${p.rank}. ${p.name}</option>`).join('');
+            if (keep) sel.value = keep;
+            const tarih = document.getElementById('izinTarih');
+            if (!tarih.value) tarih.value = izinBugun();
+            await window.renderIzinList();
+        };
+
+        window.renderIzinList = async function() {
+            const list = document.getElementById('izinList');
+            try {
+                const { data, error } = await supabase.from('izin_history').select('*').order('date', { ascending: false }).order('id', { ascending: false });
+                if (error) throw new Error(error.message);
+                if (!data || data.length === 0) {
+                    list.innerHTML = '<div class="empty-state">Henüz izin kaydı yok</div>';
+                    return;
+                }
+                list.innerHTML = `<div style="font-size: 13px; background: #f5f5f5; padding: 0.75rem; border-radius: 6px;">` + data.map(r => {
+                    const p = personData.find(x => x.id === r.personel_id);
+                    const ad = p ? `${p.rank}. ${p.name}` : (r.personel_name || 'Bilinmeyen');
+                    return `<div style="display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid #e5e5e5;">
+                        <span>📅 ${formatDate(r.date)} — ${ad}</span>
+                        <strong style="color: #556B2F; white-space: nowrap;">+${r.points} puan</strong>
+                    </div>`;
+                }).join('') + `</div>`;
+            } catch (e) {
+                console.error('renderIzinList Error:', e);
+                list.innerHTML = '<div class="empty-state">⚠️ İzin geçmişi okunamadı: ' + e.message + '<br>(izin_history tablosu kurulu mu?)</div>';
+            }
+        };
+
+        window.saveIzin = async function() {
+            if (window.izinBusy) return;
+            const btn = document.getElementById('izinKaydetBtn');
+            let logId = null;
+            try {
+                const pid = Number(document.getElementById('izinPersonel').value);
+                const date = document.getElementById('izinTarih').value;
+                const raw = String(document.getElementById('izinPuan').value).trim();
+                const val = Number(raw);
+                if (!pid) { alert('❌ Lütfen personel seçin.'); return; }
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { alert('❌ Lütfen tarih seçin.'); return; }
+                if (raw === '' || !Number.isInteger(val) || val < 1 || val > 20) { alert('❌ Puan 1 ile 20 arasında tam sayı olmalı.'); return; }
+
+                const person = personData.find(p => p.id === pid);
+                const ad = person ? `${person.rank}. ${person.name}` : String(pid);
+                if (!confirm(`${ad}\nTarih: ${formatDate(date)}\n+${val} puan eklenecek. Onaylıyor musun?`)) return;
+
+                window.izinBusy = true;
+                btn.disabled = true;
+
+                // 1) Taze puanı oku
+                const { data: fresh, error: readErr } = await supabase.from('personel').select('id, points').eq('id', pid).maybeSingle();
+                if (readErr) throw new Error('Güncel puan okunamadı: ' + readErr.message);
+                if (!fresh) throw new Error('Personel bulunamadı.');
+                const oldPoints = Number(fresh.points) || 0;
+                const newPoints = oldPoints + val;
+
+                // 2) Önce izin kaydını yaz (tablo yoksa puana hiç dokunmadan burada durur)
+                const ins = await checkedWrite('İzin kaydı', supabase.from('izin_history').insert({ date: date, personel_id: pid, personel_name: ad, points: val }));
+                logId = ins[0] && ins[0].id;
+
+                // 3) Puanı ekle (başka biri aynı anda değiştirdiyse yazma, hata ver)
+                let upd;
+                try {
+                    upd = await checkedWrite('Personel puanı', supabase.from('personel').update({ points: newPoints }).eq('id', pid).eq('points', fresh.points));
+                } catch (e) {
+                    throw new Error(e.message + ' (Puan başka yerden değişmiş olabilir, tekrar deneyin.)');
+                }
+                if (!upd[0] || Number(upd[0].points) !== newPoints) { logId = null; throw new Error('Personel puanı doğrulanamadı. İzin kaydı korundu, lütfen Puan Durumu\'nu kontrol edin.'); }
+
+                logId = null; // başarılı, geri alma gerekmez
+                document.getElementById('izinPuan').value = '';
+                await window.loadAllData();
+                await window.renderIzinList();
+                alert(`✅ ${ad}: +${val} puan eklendi ve veritabanında doğrulandı. (Yeni puan: ${newPoints})`);
+            } catch (e) {
+                // Kayıt yazıldıysa ama puan yazılamadıysa kaydı geri sil
+                let extra = '';
+                if (logId) {
+                    try {
+                        await checkedWrite('İzin kaydı geri alma', supabase.from('izin_history').delete().eq('id', logId));
+                    } catch (e2) {
+                        extra = '\n⚠️ İzin kaydı geri silinemedi, geçmişte puansız görünebilir. Lütfen bana haber ver.';
+                    }
+                }
+                alert('❌ Hata: ' + e.message + extra);
+                console.error('saveIzin Error:', e);
+            } finally {
+                window.izinBusy = false;
+                btn.disabled = false;
             }
         };
         window.renderFinalList = async function() {

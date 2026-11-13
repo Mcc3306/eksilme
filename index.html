@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vardiya Eksilme Listesi V1.0.5</title>
+    <title>Vardiya Eksilme Listesi V1.1.0</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -142,6 +142,12 @@
         .calendar-legend { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 0.75rem; font-size: 11px; color: #666; }
         .calendar-legend span { display: inline-flex; align-items: center; gap: 4px; }
         .calendar-legend .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+    .subnav { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        .subnav button { padding: 0.5rem 1rem; border: 2px solid #ddd; background: #fff; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
+        .subnav button.active { background: #556B2F; color: #fff; border-color: #556B2F; }
+        body.viewer .admin-only { display: none !important; }
+        body.viewer #finalList > div:not(#finalListCapture) { display: none !important; }
+        body.viewer .final-move-btns, body.viewer .final-remove-btn { display: none !important; }
     </style>
 </head>
 <body>
@@ -160,19 +166,17 @@
     <div class="container">
         <div class="header" style="position: relative;">
             <div class="corner-badge"><i class="fas fa-shield-alt"></i></div>
-            <h1><i class="fas fa-shield-alt"></i> 3'üncü Vardiya Eksilme Listesi Programı <span style="font-size: 13px; opacity: 0.8; font-weight: 600; white-space: nowrap;">V1.0.5</span></h1>
+            <h1><i class="fas fa-shield-alt"></i> 3'üncü Vardiya Eksilme Listesi Programı <span style="font-size: 13px; opacity: 0.8; font-weight: 600; white-space: nowrap;">V1.1.0</span></h1>
             <p>⚜️ Eksilme listesi sorumlusu en saf duyguların sahibidir. ⚜️</p>
             <p style="font-size: 12px; opacity: 0.75; margin-top: 0.25rem;">— Nikola TESLA</p>
             <button class="logout-btn" onclick="logout()">🔐 ÇIKIŞ</button>
         </div>
 
         <div class="tabs">
-            <button class="tab-btn active" onclick="switchTab('liste')"><i class="fas fa-users"></i> İsim Listesi</button>
-            <button class="tab-btn" onclick="switchTab('yonetim')"><i class="fas fa-calendar"></i> Vardiya Yönetimi</button>
-            <button class="tab-btn" onclick="switchTab('puan')"><i class="fas fa-star"></i> Puanlama</button>
+            <button class="tab-btn active admin-only" onclick="switchTab('liste')"><i class="fas fa-users"></i> İsim Listesi</button>
+            <button class="tab-btn admin-only" onclick="switchTab('yonetim')"><i class="fas fa-calendar"></i> Vardiya Yönetimi</button>
+            <button class="tab-btn admin-only" onclick="switchTab('puan')"><i class="fas fa-star"></i> Puanlama</button>
             <button class="tab-btn" onclick="switchTab('durum')"><i class="fas fa-chart-bar"></i> Puan Durumu</button>
-            <button class="tab-btn" onclick="switchTab('gecmis')"><i class="fas fa-history"></i> Geçmiş</button>
-            <button class="tab-btn" onclick="switchTab('izin')"><i class="fas fa-user-clock"></i> Günlük İzin</button>
             <button class="tab-btn" onclick="switchTab('nihai')"><i class="fas fa-check-circle"></i> Nihai Liste</button>
             <button class="tab-btn" onclick="switchTab('sikayet')"><i class="fas fa-comment-dots"></i> Dilek Şikayet</button>
         </div>
@@ -230,6 +234,7 @@
 
         <!-- Puanlama -->
         <div id="puan" class="tab-content">
+            <div class="subnav"><button data-sub="puan" onclick="switchTab('puan')">⭐ Puanlama</button><button data-sub="izin" onclick="switchTab('izin')">🏖️ Günlük İzin</button></div>
             <h2>Puanlama</h2>
             <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap;">
                 <button class="btn btn-danger" onclick="window.cancelScoring()" style="flex: 1; min-width: 120px;"><i class="fas fa-times"></i> İptal</button>
@@ -245,6 +250,7 @@
 
         <!-- Puan Durumu -->
         <div id="durum" class="tab-content">
+            <div class="subnav"><button data-sub="durum" onclick="switchTab('durum')">📊 Puan Durumu</button><button data-sub="gecmis" onclick="switchTab('gecmis')">📜 Geçmiş</button><button class="admin-only" data-sub="defter" onclick="switchTab('defter')">🧾 Defter</button><button class="admin-only" onclick="exportExcel()">📥 Excel'e Aktar</button></div>
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
                 <h2 style="margin: 0;">Puan Durumu Çizelgesi</h2>
                 <button class="btn btn-primary" id="durumShareBtn" onclick="window.shareDurum()"><i class="fas fa-share-alt"></i> Paylaş</button>
@@ -265,13 +271,23 @@
 
         <!-- Geçmiş -->
         <div id="gecmis" class="tab-content">
+            <div class="subnav"><button data-sub="durum" onclick="switchTab('durum')">📊 Puan Durumu</button><button data-sub="gecmis" onclick="switchTab('gecmis')">📜 Geçmiş</button><button class="admin-only" data-sub="defter" onclick="switchTab('defter')">🧾 Defter</button><button class="admin-only" onclick="exportExcel()">📥 Excel'e Aktar</button></div>
             <h2>Geçmiş Vardiyalar</h2>
             <div class="calendar-box" id="gecmisCalendar"></div>
             <div id="historyList"></div>
         </div>
 
+        <!-- Defter -->
+        <div id="defter" class="tab-content admin-only">
+            <div class="subnav"><button data-sub="durum" onclick="switchTab('durum')">📊 Puan Durumu</button><button data-sub="gecmis" onclick="switchTab('gecmis')">📜 Geçmiş</button><button class="admin-only" data-sub="defter" onclick="switchTab('defter')">🧾 Defter</button><button class="admin-only" onclick="exportExcel()">📥 Excel'e Aktar</button></div>
+            <h2>Puan Defteri</h2>
+            <p style="font-size: 12px; color: #666; margin-bottom: 1rem;">Her puan işlemi burada kayıtlıdır (son 200 işlem).</p>
+            <div id="defterList"></div>
+        </div>
+
         <!-- Günlük İzin -->
         <div id="izin" class="tab-content">
+            <div class="subnav"><button data-sub="puan" onclick="switchTab('puan')">⭐ Puanlama</button><button data-sub="izin" onclick="switchTab('izin')">🏖️ Günlük İzin</button></div>
             <h2>Günlük İzin</h2>
             <p style="font-size: 12px; color: #666; margin-bottom: 1rem;">Vardiyaya gelmeden günlük izin alan personele puan girilir. Girilen puan personelin güncel puanına eklenir.</p>
             <div class="person-card" style="border-left: 5px solid #556B2F;">
@@ -357,6 +373,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.0"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
     <script>
         // Supabase başlatma
@@ -483,6 +500,7 @@
         // Supabase, veritabanı hatası olduğunda istisna FIRLATMAZ, { error } döndürür. Ayrıca yazma izni (RLS) yoksa
         // hata vermeden 0 satır da değiştirebilir. Bu fonksiyon yazılan satırı geri okuyup ikisini de yakalar.
         async function checkedWrite(label, builder, expectRows = true) {
+            if (window.isViewer) throw new Error('İzleyici modunda değişiklik yapılamaz.');
             const { data, error } = await builder.select();
             if (error) throw new Error(`${label} kaydedilemedi: ${error.message}`);
             if (expectRows && (!data || data.length === 0)) {
@@ -518,6 +536,7 @@
                 }
                 const done = await checkedWrite('Vardiya durumu', db.from('shifts_history').update({ members_with_points: pointsData, completed: true }).eq('date', shiftDate));
                 if (done[0].completed !== true) throw new Error('Vardiya "tamamlandı" olarak doğrulanamadı.');
+                await logDefterMany(plan.map(i => ({ kind: 'vardiya_puani', pid: i.id, name: i.label, date: shiftDate, old: i.oldPoints, nw: i.oldPoints + i.delta, delta: i.delta, note: memberIds.includes(i.id) ? 'Vardiya puanı' : 'Gelmeyenlere ortalama puan' })));
                 return { updated: plan.length, total: (fresh || []).length };
             } catch (err) {
                 const failedRollback = [];
@@ -598,11 +617,15 @@
         }
 
         // Tab Yönetimi
+        const TAB_GROUP = { izin: 'puan', gecmis: 'durum', defter: 'durum' };
         window.switchTab = function(tabName) {
+            if (window.isViewer && ['liste', 'yonetim', 'puan', 'izin', 'defter'].includes(tabName)) tabName = 'durum';
             document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
             document.getElementById(tabName).classList.add('active');
-            document.querySelector(`[onclick="switchTab('${tabName}')"]`).classList.add('active');
+            const groupBtn = document.querySelector(`.tabs [onclick="switchTab('${TAB_GROUP[tabName] || tabName}')"]`);
+            if (groupBtn) groupBtn.classList.add('active');
+            document.querySelectorAll('.subnav button[data-sub]').forEach(b => b.classList.toggle('active', b.dataset.sub === tabName));
             
             if (tabName === 'yonetim') { window.updateChecklists(); window.renderCalendar('yonetim'); }
             if (tabName === 'puan') window.renderPointsList();
@@ -610,6 +633,7 @@
             if (tabName === 'gecmis') { window.renderHistoryList(); window.renderCalendar('gecmis'); }
             if (tabName === 'nihai') window.renderFinalList();
             if (tabName === 'izin') window.renderIzinTab();
+            if (tabName === 'defter') window.renderDefter();
         };
 
         // Personel Yönetimi
@@ -700,7 +724,9 @@
             const points = parseInt(document.getElementById('editPoints').value) || 0;
             
             try {
+                const before = personData.find(p => p.id === editingPersonId);
                 await checkedWrite('Personel', supabase.from('personel').update({ rank, name, color, points }).eq('id', editingPersonId));
+                if (before && Number(before.points) !== points) await logDefterMany([{ kind: 'manuel_duzeltme', pid: before.id, name: `${rank}. ${name}`, old: Number(before.points), nw: points, delta: points - Number(before.points), note: 'Personel kartından elle değiştirildi' }]);
                 window.closeEditModal();
                 window.loadAllData();
                 alert('✅ Personel güncellendi');
@@ -1117,7 +1143,7 @@ Emin misiniz?
                             <button class="btn btn-primary" style="flex:1;" onclick="saveHistoryEdit('${h.date}')">💾 Kaydet</button>
                             <button class="btn" style="flex:1; background:#9ca3af; color:white;" onclick="cancelHistoryEdit()">İptal</button>
                         </div>` : (h.completed ? `
-                        <button class="btn btn-primary" style="margin-top: 0.5rem; width: 100%;" onclick="startHistoryEdit('${h.date}')">✏️ Puanları Düzenle</button>` : '')}`;
+                        <button class="btn btn-primary admin-only" style="margin-top: 0.5rem; width: 100%;" onclick="startHistoryEdit('${h.date}')">✏️ Puanları Düzenle</button>` : '')}`;
                     
                     if (h.nobetci) {
                         const nob = personData.find(p => p.id === h.nobetci);
@@ -1153,6 +1179,7 @@ Emin misiniz?
                 if (inputs.length === 0) { alert('❌ Düzenlenecek kayıt bulunamadı.'); return; }
 
                 const changes = {};
+                const oldVals = {};
                 for (const inp of inputs) {
                     const raw = String(inp.value).trim();
                     const val = Number(raw);
@@ -1160,7 +1187,7 @@ Emin misiniz?
                         alert('❌ Puanlar 0 ile 20 arasında tam sayı olmalı.');
                         return;
                     }
-                    if (val !== Number(inp.dataset.old)) changes[inp.dataset.pid] = val;
+                    if (val !== Number(inp.dataset.old)) { changes[inp.dataset.pid] = val; oldVals[inp.dataset.pid] = Number(inp.dataset.old); }
                 }
                 if (Object.keys(changes).length === 0) {
                     window.historyEditDate = null;
@@ -1184,6 +1211,7 @@ Emin misiniz?
                     }
                 }
 
+                await logDefterMany(Object.keys(changes).map(pid => { const pp = personData.find(x => String(x.id) === String(pid)); return { kind: 'gecmis_duzenleme', pid: Number(pid), name: pp ? `${pp.rank}. ${pp.name}` : ('#' + pid), date: date, old: oldVals[pid], nw: changes[pid], note: 'Geçmiş kaydı düzenlendi (güncel puan değişmedi)' }; }));
                 window.historyEditDate = null;
                 await window.renderHistoryList();
                 alert('✅ Geçmiş puanlar güncellendi ve veritabanında doğrulandı. (Personelin güncel puanı değişmedi.)');
@@ -1222,9 +1250,10 @@ Emin misiniz?
                 list.innerHTML = `<div style="font-size: 13px; background: #f5f5f5; padding: 0.75rem; border-radius: 6px;">` + data.map(r => {
                     const p = personData.find(x => x.id === r.personel_id);
                     const ad = p ? `${p.rank}. ${p.name}` : (r.personel_name || 'Bilinmeyen');
-                    return `<div style="display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid #e5e5e5;">
-                        <span>📅 ${formatDate(r.date)} — ${ad}</span>
-                        <strong style="color: #556B2F; white-space: nowrap;">+${r.points} puan</strong>
+                    const iptal = r.iptal === true;
+                    return `<div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid #e5e5e5; ${iptal ? 'opacity: 0.55; text-decoration: line-through;' : ''}">
+                        <span>📅 ${formatDate(r.date)} — ${ad}${iptal ? ' (geri alındı)' : ''}</span>
+                        <span style="white-space: nowrap;"><strong style="color: #556B2F;">+${r.points} puan</strong>${iptal ? '' : ` <button class="btn admin-only" style="padding: 2px 8px; font-size: 11px; background: #9ca3af; color: white;" onclick="izinGeriAl(${r.id})">↩️ Geri Al</button>`}</span>
                     </div>`;
                 }).join('') + `</div>`;
             } catch (e) {
@@ -1274,6 +1303,7 @@ Emin misiniz?
                 if (!upd[0] || Number(upd[0].points) !== newPoints) { logId = null; throw new Error('Personel puanı doğrulanamadı. İzin kaydı korundu, lütfen Puan Durumu\'nu kontrol edin.'); }
 
                 logId = null; // başarılı, geri alma gerekmez
+                await logDefterMany([{ kind: 'izin', pid: pid, name: ad, date: date, old: oldPoints, nw: newPoints, delta: val, note: 'Günlük izin' }]);
                 document.getElementById('izinPuan').value = '';
                 await window.loadAllData();
                 await window.renderIzinList();
@@ -1295,6 +1325,127 @@ Emin misiniz?
                 btn.disabled = false;
             }
         };
+        // V1.1.0: roller, defter, izin geri alma, Excel yedek
+        window.applyRole = function(role) {
+            window.isViewer = (role === 'viewer');
+            document.body.classList.toggle('viewer', window.isViewer);
+            if (window.isViewer) window.switchTab('durum');
+        };
+
+        // Defter yazımı "en iyi gayret": hata verirse asıl işlemi bozmaz (tablo yoksa sadece uyarı)
+        async function logDefterMany(items) {
+            try {
+                if (window.isViewer || !items || items.length === 0) return;
+                const rows = items.map(o => ({ kind: o.kind, personel_id: o.pid ?? null, personel_name: o.name ?? null, islem_tarihi: o.date ?? null, old_points: o.old ?? null, new_points: o.nw ?? null, delta: o.delta ?? null, note: o.note ?? null }));
+                const { error } = await supabase.from('puan_defteri').insert(rows);
+                if (error) throw error;
+            } catch (e) {
+                console.warn('Defter yazılamadı:', e);
+            }
+        }
+
+        const DEFTER_ETIKET = { vardiya_puani: 'Vardiya puanı', izin: 'Günlük izin', izin_geri_al: 'İzin geri alındı', manuel_duzeltme: 'Elle düzeltme', gecmis_duzenleme: 'Geçmiş düzenleme' };
+        window.renderDefter = async function() {
+            const list = document.getElementById('defterList');
+            try {
+                const { data, error } = await supabase.from('puan_defteri').select('*').order('created_at', { ascending: false }).limit(200);
+                if (error) throw new Error(error.message);
+                if (!data || data.length === 0) { list.innerHTML = '<div class="empty-state">Henüz kayıt yok</div>'; return; }
+                list.innerHTML = '<div style="font-size: 13px; background: #f5f5f5; padding: 0.75rem; border-radius: 6px;">' + data.map(r => {
+                    const zaman = new Date(r.created_at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+                    const degisim = (r.old_points !== null && r.new_points !== null) ? `${r.old_points} → ${r.new_points}` : '';
+                    return `<div style="padding: 0.4rem 0; border-bottom: 1px solid #e5e5e5;"><strong>${r.personel_name || '-'}</strong> <span style="color: #556B2F;">${DEFTER_ETIKET[r.kind] || r.kind}</span> ${degisim}<br><span style="font-size: 11px; color: #777;">${zaman}${r.islem_tarihi ? ' • Tarih: ' + formatDate(r.islem_tarihi) : ''}${r.note ? ' • ' + r.note : ''}</span></div>`;
+                }).join('') + '</div>';
+            } catch (e) {
+                list.innerHTML = '<div class="empty-state">⚠️ Defter okunamadı: ' + e.message + '<br>(puan_defteri tablosu kurulu mu?)</div>';
+            }
+        };
+
+        window.izinGeriAl = async function(id) {
+            if (window.izinBusy) return;
+            try {
+                const { data: rec, error: e1 } = await supabase.from('izin_history').select('*').eq('id', id).maybeSingle();
+                if (e1) throw new Error('Kayıt okunamadı: ' + e1.message);
+                if (!rec) throw new Error('Kayıt bulunamadı.');
+                if (rec.iptal) { alert('Bu kayıt zaten geri alınmış.'); await window.renderIzinList(); return; }
+                const p = personData.find(x => x.id === rec.personel_id);
+                const ad = p ? `${p.rank}. ${p.name}` : (rec.personel_name || 'Personel');
+                if (!confirm(`${ad}\nTarih: ${formatDate(rec.date)}\n-${rec.points} puan geri alınacak. Onaylıyor musun?`)) return;
+                window.izinBusy = true;
+
+                const { data: fresh, error: e2 } = await supabase.from('personel').select('id, points').eq('id', rec.personel_id).maybeSingle();
+                if (e2) throw new Error('Güncel puan okunamadı: ' + e2.message);
+                if (!fresh) throw new Error('Personel artık listede yok, puan geri alınamadı.');
+                const oldPoints = Number(fresh.points) || 0;
+                const newPoints = oldPoints - rec.points;
+                const upd = await checkedWrite('Personel puanı', supabase.from('personel').update({ points: newPoints }).eq('id', rec.personel_id).eq('points', fresh.points));
+                if (!upd[0] || Number(upd[0].points) !== newPoints) throw new Error('Personel puanı doğrulanamadı. Puan Durumu\'nu kontrol edin.');
+
+                let markErr = null;
+                try {
+                    const mk = await checkedWrite('İzin kaydı', supabase.from('izin_history').update({ iptal: true }).eq('id', id).eq('iptal', false));
+                    if (!mk[0] || mk[0].iptal !== true) throw new Error('İzin kaydı işaretlenemedi.');
+                } catch (e3) { markErr = e3; }
+                if (markErr) {
+                    let rolled = true;
+                    try { await checkedWrite('Geri alma', supabase.from('personel').update({ points: oldPoints }).eq('id', rec.personel_id).eq('points', newPoints)); } catch (_) { rolled = false; }
+                    throw new Error(markErr.message + (rolled ? ' Puan değişmedi.' : ' ⚠️ Puan eski haline getirilemedi, Puan Durumu\'nu kontrol edin.'));
+                }
+                await logDefterMany([{ kind: 'izin_geri_al', pid: rec.personel_id, name: ad, date: rec.date, old: oldPoints, nw: newPoints, delta: -rec.points, note: 'Günlük izin geri alındı' }]);
+                await window.loadAllData();
+                await window.renderIzinList();
+                alert(`✅ ${ad}: -${rec.points} puan geri alındı ve doğrulandı. (Yeni puan: ${newPoints})`);
+            } catch (e) {
+                alert('❌ Hata: ' + e.message);
+                console.error('izinGeriAl Error:', e);
+            } finally {
+                window.izinBusy = false;
+            }
+        };
+
+        window.exportExcel = async function() {
+            try {
+                if (window.isViewer) return;
+                const [h, iz, df] = await Promise.all([
+                    supabase.from('shifts_history').select('*').order('date', { ascending: false }),
+                    supabase.from('izin_history').select('*').order('date', { ascending: false }),
+                    supabase.from('puan_defteri').select('*').order('created_at', { ascending: false })
+                ]);
+                if (h.error) throw new Error('Geçmiş okunamadı: ' + h.error.message);
+                const puanRows = [...personData].sort((a, b) => b.points - a.points).map(p => ({ 'Rütbe': p.rank, 'Ad Soyad': p.name, 'Puan': p.points }));
+                const gecmisRows = [];
+                for (const r of h.data || []) {
+                    const mp = r.members_with_points || {};
+                    for (const id of Object.keys(mp)) {
+                        const p = personData.find(x => String(x.id) === String(id));
+                        gecmisRows.push({ 'Tarih': r.date, 'Durum': r.completed ? 'Tamamlandı' : 'Devam ediyor', 'Rütbe': p ? p.rank : '', 'Ad Soyad': p ? p.name : ('#' + id), 'Puan': mp[id] });
+                    }
+                }
+                const izinRows = iz.error ? [{ 'Not': 'izin_history okunamadı' }] : (iz.data || []).map(r => ({ 'Tarih': r.date, 'Ad Soyad': r.personel_name, 'Puan': r.points, 'Durum': r.iptal ? 'Geri alındı' : 'Geçerli' }));
+                const defterRows = df.error ? [{ 'Not': 'puan_defteri okunamadı' }] : (df.data || []).map(r => ({ 'Zaman': r.created_at, 'İşlem': DEFTER_ETIKET[r.kind] || r.kind, 'Ad Soyad': r.personel_name, 'Eski': r.old_points, 'Yeni': r.new_points, 'Fark': r.delta, 'Not': r.note }));
+
+                if (typeof XLSX === 'undefined') { alert('❌ Excel kütüphanesi yüklenemedi (internet?). Sayfayı yenileyip tekrar deneyin.'); return; }
+                const wb = XLSX.utils.book_new();
+                const add = (rows, name) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ 'Not': 'Kayıt yok' }]), name);
+                add(puanRows, 'Puan Durumu'); add(gecmisRows, 'Geçmiş'); add(izinRows, 'Günlük İzin'); add(defterRows, 'Defter');
+                const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+                const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+                const fileName = `Eksilme_Yedek_${izinBugun()}.xlsx`;
+                const file = new File([blob], fileName, { type: blob.type });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    try { await navigator.share({ files: [file] }); return; } catch (se) { if (se.name === 'AbortError') return; }
+                }
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = fileName;
+                document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+            } catch (e) {
+                alert('❌ Yedek alınamadı: ' + e.message);
+                console.error('exportExcel Error:', e);
+            }
+        };
+
         window.renderFinalList = async function() {
             try {
                 const { data: shift } = await supabase.from('shift').select('*').eq('id', 1).single();
@@ -1659,6 +1810,7 @@ Emin misiniz?
 
         // PIN Koruması (1881) + Brute Force Koruması
         const DEFAULT_PIN = "1881";
+        const VIEWER_PIN = "1923";
 
         function getFailedAttempts() {
             return JSON.parse(localStorage.getItem('pinFailedAttempts') || '{"count":0,"lockUntil":0}');
@@ -1719,8 +1871,12 @@ Emin misiniz?
             }
             const pinInput = document.getElementById('pinInput');
             const pinError = document.getElementById('pinError');
-            if (pinInput.value === DEFAULT_PIN) {
+            const enteredPin = pinInput.value;
+            const role = enteredPin === DEFAULT_PIN ? 'admin' : (enteredPin === VIEWER_PIN ? 'viewer' : null);
+            if (role) {
                 localStorage.setItem('pinSessionTime', new Date().getTime());
+                localStorage.setItem('pinRole', role);
+                window.applyRole(role);
                 setFailedAttempts(0, 0);
                 document.getElementById('pinModal').style.display = 'none';
                 document.body.style.overflow = 'auto';
@@ -1745,6 +1901,7 @@ Emin misiniz?
 
         function logout() {
             localStorage.removeItem('pinSessionTime');
+            localStorage.removeItem('pinRole');
             document.getElementById('pinModal').style.display = 'flex';
             document.getElementById('pinInput').value = '';
             document.body.style.overflow = 'hidden';
@@ -1830,6 +1987,7 @@ Emin misiniz?
         window.addEventListener('load', () => {
             const modal = document.getElementById('pinModal');
             if (isPinSessionValid()) {
+                window.applyRole(localStorage.getItem('pinRole') || 'admin');
                 modal.style.display = 'none';
                 document.body.style.overflow = 'auto';
             } else {

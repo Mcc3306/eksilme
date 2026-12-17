@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vardiya Eksilme Listesi V1.1.2</title>
+    <title>Vardiya Eksilme Listesi V1.1.3</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Stardos+Stencil:wght@700&display=swap" rel="stylesheet">
     <style>
@@ -169,7 +169,7 @@
                 <svg width="46" height="34" viewBox="189 9 44 34" aria-hidden="true"><defs><mask id="cmh"><rect x="189" y="9" width="44" height="34" fill="#fff"/><circle cx="208.5" cy="26" r="11.2" fill="#000"/></mask></defs><g fill="#C9A227"><circle cx="205" cy="26" r="14" mask="url(#cmh)"/><polygon points="229.5,26 224.66,24.43 224.66,19.34 221.67,23.46 216.84,21.89 219.83,26 216.84,30.11 221.67,28.54 224.66,32.66 224.66,27.57"/></g></svg>
                 <div class="ln"></div></div>
             <h1 lang="tr">3'üncü Vardiya<br>Eksilme Listesi Programı</h1>
-            <span class="ver">V1.1.2</span>
+            <span class="ver">V1.1.3</span>
             <p class="quote">Herkes savaşta kan dökebilir ama herkes barışta eksilme listesi sorumluluğunu alamaz.</p>
             <p class="quote-by">— MCC</p>
             <button class="logout-btn" onclick="logout()">🔐 ÇIKIŞ</button>
@@ -258,13 +258,14 @@
                 <h2 style="margin: 0;">Puan Durumu Çizelgesi</h2>
                 <button class="btn btn-primary" id="durumShareBtn" onclick="window.shareDurum()"><i class="fas fa-share-alt"></i> Paylaş</button>
             </div>
+            <div class="subnav" style="margin-top: 1rem;"><button data-dtype="gunduz" onclick="setDurumType('gunduz')">☀️ Gündüz</button><button data-dtype="gece" onclick="setDurumType('gece')">🌙 Gece</button></div>
             <div style="overflow-x: auto;">
                 <table class="durum-table" id="durumTable">
                     <thead>
                         <tr>
                             <th>Numara</th>
                             <th>Rütbe Ad-Soyad</th>
-                            <th>Puan</th>
+                            <th id="durumPuanTh">Puan</th>
                         </tr>
                     </thead>
                     <tbody id="durumList"></tbody>
@@ -297,7 +298,9 @@
                 <label style="font-size: 13px; font-weight: 600;">Personel</label>
                 <select id="izinPersonel" style="width: 100%; padding: 0.6rem; font-size: 16px; margin: 0.25rem 0 0.75rem 0;"></select>
                 <label style="font-size: 13px; font-weight: 600;">Tarih</label>
-                <input type="date" id="izinTarih" style="width: 100%; padding: 0.6rem; font-size: 16px; margin: 0.25rem 0 0.75rem 0; box-sizing: border-box;">
+                <input type="date" id="izinTarih" onchange="izinTarihDegisti()" style="width: 100%; padding: 0.6rem; font-size: 16px; margin: 0.25rem 0 0.75rem 0; box-sizing: border-box;">
+                <label style="font-size: 13px; font-weight: 600;">Vardiya türü</label>
+                <select id="izinVardiya" style="width: 100%; padding: 0.6rem; font-size: 16px; margin: 0.25rem 0 0.75rem 0;"><option value="gunduz">☀️ Gündüz</option><option value="gece">🌙 Gece</option></select>
                 <label style="font-size: 13px; font-weight: 600;">Puan</label>
                 <input type="number" id="izinPuan" min="1" max="20" step="1" inputmode="numeric" placeholder="Puan girin" style="width: 100%; padding: 0.6rem; font-size: 16px; margin: 0.25rem 0 0.75rem 0; box-sizing: border-box;">
                 <button class="btn btn-primary" id="izinKaydetBtn" style="width: 100%;" onclick="saveIzin()">💾 Kaydet</button>
@@ -363,8 +366,12 @@
                 <input type="text" id="editName">
             </div>
             <div class="form-group">
-                <label>Mevcut Puan</label>
-                <input type="number" id="editPoints" min="0" placeholder="Puanı düzenle">
+                <label>Gündüz Puanı</label>
+                <input type="number" id="editPoints" min="0" placeholder="Gündüz puanı">
+            </div>
+            <div class="form-group">
+                <label>Gece Puanı</label>
+                <input type="number" id="editPointsNight" min="0" placeholder="Gece puanı">
             </div>
             <div class="form-group">
                 <label>Renk</label>
@@ -400,6 +407,19 @@
             yonetim: { year: new Date().getFullYear(), month: new Date().getMonth() },
             gecmis: { year: new Date().getFullYear(), month: new Date().getMonth() }
         };
+
+        // V1.1.3: Gündüz / Gece. Tür tarihten bulunur: çalışma bloğunun 1. günü gündüz, 2. günü gece.
+        const TYPE_LABEL = { gunduz: 'Gündüz', gece: 'Gece' };
+        function shiftType(dateStr) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) return null;
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const diff = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(2026, 8, 18)) / 86400000);
+            const mod = ((diff % 4) + 4) % 4;
+            return mod === 0 ? 'gunduz' : (mod === 1 ? 'gece' : null);
+        }
+        function typeOfDate(dateStr) { return shiftType(dateStr) || 'gunduz'; }
+        function ptsKey(type) { return type === 'gece' ? 'points_night' : 'points'; }
+        function getPts(p, type) { return Number((p || {})[ptsKey(type)] ?? (p || {}).points) || 0; }
 
         function toISODate(dateObj) {
             const y = dateObj.getFullYear();
@@ -517,14 +537,14 @@
         //  2) Her kişinin yeni puanını yazar ve veritabanının geri döndürdüğü değeri doğrular
         //  3) Vardiyayı "tamamlandı" işaretler ve bunu da doğrular
         //  Herhangi bir adım başarısız olursa, o ana kadar yazılan puanlar eski haline geri alınır.
-        async function applyScoring(db, { shiftDate, memberIds, pointsData, avgPoints }) {
-            const { data: fresh, error: readErr } = await db.from('personel').select('id, rank, name, points');
+        async function applyScoring(db, { shiftDate, memberIds, pointsData, avgPoints, type }) {
+            const { data: fresh, error: readErr } = await db.from('personel').select('id, rank, name, points, points_night');
             if (readErr) throw new Error('Güncel puanlar okunamadı: ' + readErr.message);
 
             const plan = [];
             for (const p of fresh || []) {
                 const delta = memberIds.includes(p.id) ? (pointsData[p.id] || 0) : avgPoints;
-                if (delta !== 0) plan.push({ id: p.id, label: `${p.rank}. ${p.name}`, oldPoints: Number(p.points) || 0, delta });
+                if (delta !== 0) plan.push({ id: p.id, label: `${p.rank}. ${p.name}`, oldPoints: getPts(p, type), delta });
             }
 
             const applied = [];
@@ -532,20 +552,20 @@
                 for (const item of plan) {
                     const expected = item.oldPoints + item.delta;
                     applied.push(item); // yazmadan ÖNCE listeye al: yazma yarıda kesilse bile geri alma kapsasın
-                    const rows = await checkedWrite(`${item.label} puanı`, db.from('personel').update({ points: expected }).eq('id', item.id));
-                    if (Number(rows[0].points) !== expected) {
-                        throw new Error(`${item.label} puanı doğrulanamadı (beklenen ${expected}, veritabanındaki ${rows[0].points}).`);
+                    const rows = await checkedWrite(`${item.label} puanı`, db.from('personel').update({ [ptsKey(type)]: expected }).eq('id', item.id));
+                    if (Number(rows[0][ptsKey(type)]) !== expected) {
+                        throw new Error(`${item.label} puanı doğrulanamadı (beklenen ${expected}, veritabanındaki ${rows[0][ptsKey(type)]}).`);
                     }
                 }
                 const done = await checkedWrite('Vardiya durumu', db.from('shifts_history').update({ members_with_points: pointsData, completed: true }).eq('date', shiftDate));
                 if (done[0].completed !== true) throw new Error('Vardiya "tamamlandı" olarak doğrulanamadı.');
-                await logDefterMany(plan.map(i => ({ kind: 'vardiya_puani', pid: i.id, name: i.label, date: shiftDate, old: i.oldPoints, nw: i.oldPoints + i.delta, delta: i.delta, note: memberIds.includes(i.id) ? 'Vardiya puanı' : 'Gelmeyenlere ortalama puan' })));
+                await logDefterMany(plan.map(i => ({ kind: 'vardiya_puani', pid: i.id, name: i.label, date: shiftDate, old: i.oldPoints, nw: i.oldPoints + i.delta, delta: i.delta, note: (memberIds.includes(i.id) ? 'Vardiya puanı' : 'Gelmeyenlere ortalama puan') + ' (' + TYPE_LABEL[type] + ')' })));
                 return { updated: plan.length, total: (fresh || []).length };
             } catch (err) {
                 const failedRollback = [];
                 for (const item of applied.reverse()) {
                     try {
-                        await checkedWrite('Geri alma', db.from('personel').update({ points: item.oldPoints }).eq('id', item.id));
+                        await checkedWrite('Geri alma', db.from('personel').update({ [ptsKey(type)]: item.oldPoints }).eq('id', item.id));
                     } catch (e) {
                         failedRollback.push(item.label);
                     }
@@ -570,13 +590,13 @@
         const rankOrder = ['Alb', 'Yb', 'Bnb', 'Yzb', 'Ütğm', 'Tğm'];
         
         // Shuffle fonksiyonu (aynı puana sahip olanları rastgele sırala)
-        function shuffleByPoints(arr) {
+        function shuffleByPoints(arr, type) {
             const result = [];
             const grouped = {};
             
             // Puanlara göre grupla
             arr.forEach(item => {
-                const key = item.points || 0;
+                const key = getPts(item, type);
                 if (!grouped[key]) grouped[key] = [];
                 grouped[key].push(item);
             });
@@ -596,9 +616,9 @@
 
         // Yeni eklenen personeli, mevcut dondurulmuş sıradaki kendi puan grubunun İÇİNE,
         // bir kereye mahsus rastgele bir konuma yerleştirir. Diğer herkesin sırası korunur.
-        function insertIntoPointGroup(memberIds, newPerson) {
-            const newPoints = newPerson.points || 0;
-            const withPoints = memberIds.map(id => ({ id, points: (personData.find(p => p.id === id)?.points) || 0 }));
+        function insertIntoPointGroup(memberIds, newPerson, type) {
+            const newPoints = getPts(newPerson, type);
+            const withPoints = memberIds.map(id => ({ id, points: getPts(personData.find(p => p.id === id), type) }));
 
             const groupIndices = [];
             withPoints.forEach((item, i) => { if (item.points === newPoints) groupIndices.push(i); });
@@ -649,7 +669,7 @@
             if (!name) { alert('Lütfen ad-soyad girin'); return; }
             
             try {
-                await checkedWrite('Personel', supabase.from('personel').insert([{ rank, name, color, points: initialPoints }]));
+                await checkedWrite('Personel', supabase.from('personel').insert([{ rank, name, color, points: initialPoints, points_night: initialPoints }]));
                 document.getElementById('inputName').value = '';
                 document.getElementById('inputInitialPoints').value = '0';
                 window.loadAllData();
@@ -696,7 +716,7 @@
             list.innerHTML = personData.map(p => `
                 <div class="person-card" style="border-left-color: ${p.color};">
                     <h4>${p.rank}. ${p.name}</h4>
-                    <p style="color: #999; font-size: 12px;">Puan: ${p.points || 0}</p>
+                    <p style="color: #999; font-size: 12px;">Gündüz: ${getPts(p, 'gunduz')} • Gece: ${getPts(p, 'gece')}</p>
                     <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
                         <button class="btn btn-primary" onclick="window.openEditModal(${p.id})" style="flex: 1; padding: 0.5rem;"><i class="fas fa-edit"></i></button>
                         <button class="btn btn-danger" onclick="window.deletePerson(${p.id})" style="flex: 1; padding: 0.5rem;"><i class="fas fa-trash"></i></button>
@@ -711,7 +731,8 @@
             editingPersonId = id;
             document.getElementById('editRank').value = person.rank;
             document.getElementById('editName').value = person.name;
-            document.getElementById('editPoints').value = person.points || 0;
+            document.getElementById('editPoints').value = getPts(person, 'gunduz');
+            document.getElementById('editPointsNight').value = getPts(person, 'gece');
             document.getElementById('editColor').value = person.color;
             document.getElementById('editModal').classList.add('active');
         };
@@ -725,11 +746,16 @@
             const name = document.getElementById('editName').value;
             const color = document.getElementById('editColor').value;
             const points = parseInt(document.getElementById('editPoints').value) || 0;
+            const pointsNight = parseInt(document.getElementById('editPointsNight').value) || 0;
             
             try {
                 const before = personData.find(p => p.id === editingPersonId);
-                await checkedWrite('Personel', supabase.from('personel').update({ rank, name, color, points }).eq('id', editingPersonId));
-                if (before && Number(before.points) !== points) await logDefterMany([{ kind: 'manuel_duzeltme', pid: before.id, name: `${rank}. ${name}`, old: Number(before.points), nw: points, delta: points - Number(before.points), note: 'Personel kartından elle değiştirildi' }]);
+                await checkedWrite('Personel', supabase.from('personel').update({ rank, name, color, points, points_night: pointsNight }).eq('id', editingPersonId));
+                const manual = [];
+                for (const [tp, nv] of [['gunduz', points], ['gece', pointsNight]]) {
+                    if (before && getPts(before, tp) !== nv) manual.push({ kind: 'manuel_duzeltme', pid: before.id, name: `${rank}. ${name}`, old: getPts(before, tp), nw: nv, delta: nv - getPts(before, tp), note: 'Personel kartından elle değiştirildi (' + TYPE_LABEL[tp] + ')' });
+                }
+                await logDefterMany(manual);
                 window.closeEditModal();
                 window.loadAllData();
                 alert('✅ Personel güncellendi');
@@ -823,7 +849,7 @@
                 // Bu sıra shift.members içine aynen kaydediliyor; bundan sonra Nihai Liste'ye her girişte YENİDEN karıştırılmıyor.
                 const nobetciId = currentShiftNobetci;
                 const nonNobetciPersons = personData.filter(p => currentShiftMembers.includes(p.id) && p.id !== nobetciId);
-                const frozenOrder = shuffleByPoints(nonNobetciPersons).map(p => p.id);
+                const frozenOrder = shuffleByPoints(nonNobetciPersons, typeOfDate(currentShiftDate)).map(p => p.id);
                 const finalMembersOrder = nobetciId ? [...frozenOrder, nobetciId] : frozenOrder;
 
                 console.log('Kaydetme:', { date: currentShiftDate, members: finalMembersOrder, nobetci: currentShiftNobetci });
@@ -1034,7 +1060,7 @@
 Vardiya Tarihi: ${formatDate(shiftDate)}
 Puan Verilen Personel: ${memberIds.length}
 Toplam Puan: ${totalPoints}
-Ortalama Puan (Gelmeyenlere Eklenecek): ${avgPoints}
+Vardiya türü: ${TYPE_LABEL[typeOfDate(shiftDate)]}\nOrtalama Puan (Gelmeyenlere Eklenecek): ${avgPoints}
 
 Emin misiniz?
             `;
@@ -1046,7 +1072,7 @@ Emin misiniz?
             
             try {
                 // Tüm yazmalar "ya hepsi ya hiçbiri" mantığıyla yapılır ve her biri veritabanından doğrulanır (bkz. applyScoring)
-                const result = await applyScoring(supabase, { shiftDate, memberIds, pointsData, avgPoints });
+                const result = await applyScoring(supabase, { shiftDate, memberIds, pointsData, avgPoints, type: typeOfDate(shiftDate) });
                 console.log('✅ Tüm işlemler başarılı ve doğrulandı:', result);
                 alert('✅ Puanlama kaydedildi ve veritabanında doğrulandı!\n\n' + result.updated + ' kişinin puanı güncellendi.\nSeçilmeyenlere ' + avgPoints + ' puan eklendi');
                 
@@ -1230,6 +1256,11 @@ Emin misiniz?
         }
         window.izinBusy = false;
 
+        window.izinTarihDegisti = function() {
+            const t = shiftType(document.getElementById('izinTarih').value);
+            if (t) document.getElementById('izinVardiya').value = t;
+        };
+
         window.renderIzinTab = async function() {
             const sel = document.getElementById('izinPersonel');
             const keep = sel.value;
@@ -1237,7 +1268,7 @@ Emin misiniz?
             sel.innerHTML = '<option value="">Personel seç...</option>' + sorted.map(p => `<option value="${p.id}">${p.rank}. ${p.name}</option>`).join('');
             if (keep) sel.value = keep;
             const tarih = document.getElementById('izinTarih');
-            if (!tarih.value) tarih.value = izinBugun();
+            if (!tarih.value) { tarih.value = izinBugun(); window.izinTarihDegisti(); }
             await window.renderIzinList();
         };
 
@@ -1255,7 +1286,7 @@ Emin misiniz?
                     const ad = p ? `${p.rank}. ${p.name}` : (r.personel_name || 'Bilinmeyen');
                     const iptal = r.iptal === true;
                     return `<div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid #e5e5e5; ${iptal ? 'opacity: 0.55; text-decoration: line-through;' : ''}">
-                        <span>📅 ${formatDate(r.date)} — ${ad}${iptal ? ' (geri alındı)' : ''}</span>
+                        <span>📅 ${formatDate(r.date)} — ${ad} · ${TYPE_LABEL[r.vardiya === 'gece' ? 'gece' : 'gunduz']}${iptal ? ' (geri alındı)' : ''}</span>
                         <span style="white-space: nowrap;"><strong style="color: #556B2F;">+${r.points} puan</strong>${iptal ? '' : ` <button class="btn admin-only" style="padding: 2px 8px; font-size: 11px; background: #9ca3af; color: white;" onclick="izinGeriAl(${r.id})">↩️ Geri Al</button>`}</span>
                     </div>`;
                 }).join('') + `</div>`;
@@ -1278,39 +1309,41 @@ Emin misiniz?
                 if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { alert('❌ Lütfen tarih seçin.'); return; }
                 if (raw === '' || !Number.isInteger(val) || val < 1 || val > 20) { alert('❌ Puan 1 ile 20 arasında tam sayı olmalı.'); return; }
 
+                const vt = document.getElementById('izinVardiya').value === 'gece' ? 'gece' : 'gunduz';
+                const key = ptsKey(vt);
                 const person = personData.find(p => p.id === pid);
                 const ad = person ? `${person.rank}. ${person.name}` : String(pid);
-                if (!confirm(`${ad}\nTarih: ${formatDate(date)}\n+${val} puan eklenecek. Onaylıyor musun?`)) return;
+                if (!confirm(`${ad}\nTarih: ${formatDate(date)}\n+${val} puan (${TYPE_LABEL[vt]}) eklenecek. Onaylıyor musun?`)) return;
 
                 window.izinBusy = true;
                 btn.disabled = true;
 
                 // 1) Taze puanı oku
-                const { data: fresh, error: readErr } = await supabase.from('personel').select('id, points').eq('id', pid).maybeSingle();
+                const { data: fresh, error: readErr } = await supabase.from('personel').select('id, points, points_night').eq('id', pid).maybeSingle();
                 if (readErr) throw new Error('Güncel puan okunamadı: ' + readErr.message);
                 if (!fresh) throw new Error('Personel bulunamadı.');
-                const oldPoints = Number(fresh.points) || 0;
+                const oldPoints = Number(fresh[key]) || 0;
                 const newPoints = oldPoints + val;
 
                 // 2) Önce izin kaydını yaz (tablo yoksa puana hiç dokunmadan burada durur)
-                const ins = await checkedWrite('İzin kaydı', supabase.from('izin_history').insert({ date: date, personel_id: pid, personel_name: ad, points: val }));
+                const ins = await checkedWrite('İzin kaydı', supabase.from('izin_history').insert({ date: date, personel_id: pid, personel_name: ad, points: val, vardiya: vt }));
                 logId = ins[0] && ins[0].id;
 
                 // 3) Puanı ekle (başka biri aynı anda değiştirdiyse yazma, hata ver)
                 let upd;
                 try {
-                    upd = await checkedWrite('Personel puanı', supabase.from('personel').update({ points: newPoints }).eq('id', pid).eq('points', fresh.points));
+                    upd = await checkedWrite('Personel puanı', supabase.from('personel').update({ [key]: newPoints }).eq('id', pid).eq(key, fresh[key]));
                 } catch (e) {
                     throw new Error(e.message + ' (Puan başka yerden değişmiş olabilir, tekrar deneyin.)');
                 }
-                if (!upd[0] || Number(upd[0].points) !== newPoints) { logId = null; throw new Error('Personel puanı doğrulanamadı. İzin kaydı korundu, lütfen Puan Durumu\'nu kontrol edin.'); }
+                if (!upd[0] || Number(upd[0][key]) !== newPoints) { logId = null; throw new Error('Personel puanı doğrulanamadı. İzin kaydı korundu, lütfen Puan Durumu\'nu kontrol edin.'); }
 
                 logId = null; // başarılı, geri alma gerekmez
-                await logDefterMany([{ kind: 'izin', pid: pid, name: ad, date: date, old: oldPoints, nw: newPoints, delta: val, note: 'Günlük izin' }]);
+                await logDefterMany([{ kind: 'izin', pid: pid, name: ad, date: date, old: oldPoints, nw: newPoints, delta: val, note: 'Günlük izin (' + TYPE_LABEL[vt] + ')' }]);
                 document.getElementById('izinPuan').value = '';
                 await window.loadAllData();
                 await window.renderIzinList();
-                alert(`✅ ${ad}: +${val} puan eklendi ve veritabanında doğrulandı. (Yeni puan: ${newPoints})`);
+                alert(`✅ ${ad}: +${val} ${TYPE_LABEL[vt]} puanı eklendi ve veritabanında doğrulandı. (Yeni puan: ${newPoints})`);
             } catch (e) {
                 // Kayıt yazıldıysa ama puan yazılamadıysa kaydı geri sil
                 let extra = '';
@@ -1371,18 +1404,20 @@ Emin misiniz?
                 if (e1) throw new Error('Kayıt okunamadı: ' + e1.message);
                 if (!rec) throw new Error('Kayıt bulunamadı.');
                 if (rec.iptal) { alert('Bu kayıt zaten geri alınmış.'); await window.renderIzinList(); return; }
+                const vt = rec.vardiya === 'gece' ? 'gece' : 'gunduz';
+                const key = ptsKey(vt);
                 const p = personData.find(x => x.id === rec.personel_id);
                 const ad = p ? `${p.rank}. ${p.name}` : (rec.personel_name || 'Personel');
-                if (!confirm(`${ad}\nTarih: ${formatDate(rec.date)}\n-${rec.points} puan geri alınacak. Onaylıyor musun?`)) return;
+                if (!confirm(`${ad}\nTarih: ${formatDate(rec.date)}\n-${rec.points} puan (${TYPE_LABEL[vt]}) geri alınacak. Onaylıyor musun?`)) return;
                 window.izinBusy = true;
 
-                const { data: fresh, error: e2 } = await supabase.from('personel').select('id, points').eq('id', rec.personel_id).maybeSingle();
+                const { data: fresh, error: e2 } = await supabase.from('personel').select('id, points, points_night').eq('id', rec.personel_id).maybeSingle();
                 if (e2) throw new Error('Güncel puan okunamadı: ' + e2.message);
                 if (!fresh) throw new Error('Personel artık listede yok, puan geri alınamadı.');
-                const oldPoints = Number(fresh.points) || 0;
+                const oldPoints = Number(fresh[key]) || 0;
                 const newPoints = oldPoints - rec.points;
-                const upd = await checkedWrite('Personel puanı', supabase.from('personel').update({ points: newPoints }).eq('id', rec.personel_id).eq('points', fresh.points));
-                if (!upd[0] || Number(upd[0].points) !== newPoints) throw new Error('Personel puanı doğrulanamadı. Puan Durumu\'nu kontrol edin.');
+                const upd = await checkedWrite('Personel puanı', supabase.from('personel').update({ [key]: newPoints }).eq('id', rec.personel_id).eq(key, fresh[key]));
+                if (!upd[0] || Number(upd[0][key]) !== newPoints) throw new Error('Personel puanı doğrulanamadı. Puan Durumu\'nu kontrol edin.');
 
                 let markErr = null;
                 try {
@@ -1391,10 +1426,10 @@ Emin misiniz?
                 } catch (e3) { markErr = e3; }
                 if (markErr) {
                     let rolled = true;
-                    try { await checkedWrite('Geri alma', supabase.from('personel').update({ points: oldPoints }).eq('id', rec.personel_id).eq('points', newPoints)); } catch (_) { rolled = false; }
+                    try { await checkedWrite('Geri alma', supabase.from('personel').update({ [key]: oldPoints }).eq('id', rec.personel_id).eq(key, newPoints)); } catch (_) { rolled = false; }
                     throw new Error(markErr.message + (rolled ? ' Puan değişmedi.' : ' ⚠️ Puan eski haline getirilemedi, Puan Durumu\'nu kontrol edin.'));
                 }
-                await logDefterMany([{ kind: 'izin_geri_al', pid: rec.personel_id, name: ad, date: rec.date, old: oldPoints, nw: newPoints, delta: -rec.points, note: 'Günlük izin geri alındı' }]);
+                await logDefterMany([{ kind: 'izin_geri_al', pid: rec.personel_id, name: ad, date: rec.date, old: oldPoints, nw: newPoints, delta: -rec.points, note: 'Günlük izin geri alındı (' + TYPE_LABEL[vt] + ')' }]);
                 await window.loadAllData();
                 await window.renderIzinList();
                 alert(`✅ ${ad}: -${rec.points} puan geri alındı ve doğrulandı. (Yeni puan: ${newPoints})`);
@@ -1415,7 +1450,7 @@ Emin misiniz?
                     supabase.from('puan_defteri').select('*').order('created_at', { ascending: false })
                 ]);
                 if (h.error) throw new Error('Geçmiş okunamadı: ' + h.error.message);
-                const puanRows = [...personData].sort((a, b) => b.points - a.points).map(p => ({ 'Rütbe': p.rank, 'Ad Soyad': p.name, 'Puan': p.points }));
+                const puanRows = [...personData].sort((a, b) => getPts(b, 'gunduz') - getPts(a, 'gunduz')).map(p => ({ 'Rütbe': p.rank, 'Ad Soyad': p.name, 'Gündüz Puan': getPts(p, 'gunduz'), 'Gece Puan': getPts(p, 'gece') }));
                 const gecmisRows = [];
                 for (const r of h.data || []) {
                     const mp = r.members_with_points || {};
@@ -1424,7 +1459,7 @@ Emin misiniz?
                         gecmisRows.push({ 'Tarih': r.date, 'Durum': r.completed ? 'Tamamlandı' : 'Devam ediyor', 'Rütbe': p ? p.rank : '', 'Ad Soyad': p ? p.name : ('#' + id), 'Puan': mp[id] });
                     }
                 }
-                const izinRows = iz.error ? [{ 'Not': 'izin_history okunamadı' }] : (iz.data || []).map(r => ({ 'Tarih': r.date, 'Ad Soyad': r.personel_name, 'Puan': r.points, 'Durum': r.iptal ? 'Geri alındı' : 'Geçerli' }));
+                const izinRows = iz.error ? [{ 'Not': 'izin_history okunamadı' }] : (iz.data || []).map(r => ({ 'Tarih': r.date, 'Ad Soyad': r.personel_name, 'Vardiya': TYPE_LABEL[r.vardiya === 'gece' ? 'gece' : 'gunduz'], 'Puan': r.points, 'Durum': r.iptal ? 'Geri alındı' : 'Geçerli' }));
                 const defterRows = df.error ? [{ 'Not': 'puan_defteri okunamadı' }] : (df.data || []).map(r => ({ 'Zaman': r.created_at, 'İşlem': DEFTER_ETIKET[r.kind] || r.kind, 'Ad Soyad': r.personel_name, 'Eski': r.old_points, 'Yeni': r.new_points, 'Fark': r.delta, 'Not': r.note }));
 
                 if (typeof XLSX === 'undefined') { alert('❌ Excel kütüphanesi yüklenemedi (internet?). Sayfayı yenileyip tekrar deneyin.'); return; }
@@ -1580,7 +1615,7 @@ Emin misiniz?
                 // Nöbetçi sıralamaya dahil değil, onu ayrı tutup sona ekliyoruz (render'da zaten ayrı gösteriliyor, pozisyonu önemsiz).
                 const nobetciId = currentFinalShift.nobetci;
                 const nonNobetciIds = currentFinalShift.members.filter(mid => mid !== nobetciId);
-                const newNonNobetciOrder = insertIntoPointGroup(nonNobetciIds, person);
+                const newNonNobetciOrder = insertIntoPointGroup(nonNobetciIds, person, typeOfDate(currentFinalShift.date));
                 const newMembers = nobetciId ? [...newNonNobetciOrder, nobetciId] : newNonNobetciOrder;
 
                 const oldMembers = currentFinalShift.members;
@@ -1638,7 +1673,7 @@ Emin misiniz?
             try {
                 const nobetciId = currentFinalShift.nobetci;
                 const nonNobetciPersons = personData.filter(p => currentFinalShift.members.includes(p.id) && p.id !== nobetciId);
-                const frozenOrder = shuffleByPoints(nonNobetciPersons).map(p => p.id);
+                const frozenOrder = shuffleByPoints(nonNobetciPersons, typeOfDate(currentFinalShift.date)).map(p => p.id);
                 const newMembers = nobetciId ? [...frozenOrder, nobetciId] : frozenOrder;
 
                 await checkedWrite('Sıralama', supabase.from('shift').update({ members: newMembers }).eq('id', 1));
@@ -1699,10 +1734,16 @@ Emin misiniz?
         };
 
         // Puan Durumu Çizelgesi
+        window.durumType = 'gunduz';
+        window.setDurumType = function(t) { window.durumType = (t === 'gece') ? 'gece' : 'gunduz'; window.renderDurumList(); };
         window.renderDurumList = function() {
             const list = document.getElementById('durumList');
             if (!list) return;
-            const sorted = [...personData].sort((a, b) => (b.points || 0) - (a.points || 0));
+            const t = window.durumType === 'gece' ? 'gece' : 'gunduz';
+            document.querySelectorAll('[data-dtype]').forEach(b => b.classList.toggle('active', b.dataset.dtype === t));
+            const th = document.getElementById('durumPuanTh');
+            if (th) th.textContent = TYPE_LABEL[t] + ' Puanı';
+            const sorted = [...personData].sort((a, b) => getPts(b, t) - getPts(a, t));
             if (sorted.length === 0) {
                 list.innerHTML = '<tr><td colspan="3" style="text-align:center; color:#999; padding:1.5rem;">Henüz personel yok</td></tr>';
                 return;
@@ -1711,7 +1752,7 @@ Emin misiniz?
                 <tr>
                     <td>${idx + 1}</td>
                     <td>${p.rank}. ${p.name}</td>
-                    <td>${p.points || 0}</td>
+                    <td>${getPts(p, t)}</td>
                 </tr>
             `).join('');
         };
@@ -1721,7 +1762,7 @@ Emin misiniz?
         let durumPreviewUrl = null;
 
         async function buildDurumImage() {
-            const key = JSON.stringify(personData.map(p => [p.id, p.rank, p.name, p.points || 0]));
+            const key = JSON.stringify([window.durumType, personData.map(p => [p.id, p.rank, p.name, getPts(p, window.durumType)])]);
             if (durumImageCache.key === key && durumImageCache.file) return durumImageCache;
 
             const table = document.getElementById('durumTable');

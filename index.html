@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vardiya Eksilme Listesi V1.1.4</title>
+    <title>Vardiya Eksilme Listesi V1.1.5</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Stardos+Stencil:wght@700&display=swap" rel="stylesheet">
     <style>
@@ -169,7 +169,7 @@
                 <svg width="46" height="34" viewBox="189 9 44 34" aria-hidden="true"><defs><mask id="cmh"><rect x="189" y="9" width="44" height="34" fill="#fff"/><circle cx="208.5" cy="26" r="11.2" fill="#000"/></mask></defs><g fill="#C9A227"><circle cx="205" cy="26" r="14" mask="url(#cmh)"/><polygon points="229.5,26 224.66,24.43 224.66,19.34 221.67,23.46 216.84,21.89 219.83,26 216.84,30.11 221.67,28.54 224.66,32.66 224.66,27.57"/></g></svg>
                 <div class="ln"></div></div>
             <h1 lang="tr">3'üncü Vardiya<br>Eksilme Listesi Programı</h1>
-            <span class="ver">V1.1.4</span>
+            <span class="ver">V1.1.5</span>
             <p class="quote">Herkes savaşta kan dökebilir ama herkes barışta eksilme listesi sorumluluğunu alamaz.</p>
             <p class="quote-by">— MCC</p>
             <button class="logout-btn" onclick="logout()">🔐 ÇIKIŞ</button>
@@ -236,7 +236,7 @@
 
         <!-- Puanlama -->
         <div id="puan" class="tab-content">
-            <div class="subnav admin-only"><button data-sub="puan" onclick="switchTab('puan')">⭐ Puanlama</button><button data-sub="izin" onclick="switchTab('izin')">🏖️ Günlük İzin</button></div>
+            <div class="subnav admin-only"><button data-sub="puan" onclick="switchTab('puan')">⭐ Puanlama</button><button data-sub="izin" onclick="switchTab('izin')">🏖️ Günlük İzin ve Rapor</button></div>
             <h2>Puanlama</h2>
             <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap;">
                 <button class="btn btn-danger" onclick="window.cancelScoring()" style="flex: 1; min-width: 120px;"><i class="fas fa-times"></i> İptal</button>
@@ -290,8 +290,8 @@
 
         <!-- Günlük İzin -->
         <div id="izin" class="tab-content">
-            <div class="subnav admin-only"><button data-sub="puan" onclick="switchTab('puan')">⭐ Puanlama</button><button data-sub="izin" onclick="switchTab('izin')">🏖️ Günlük İzin</button></div>
-            <h2>Günlük İzin</h2>
+            <div class="subnav admin-only"><button data-sub="puan" onclick="switchTab('puan')">⭐ Puanlama</button><button data-sub="izin" onclick="switchTab('izin')">🏖️ Günlük İzin ve Rapor</button></div>
+            <h2>Günlük İzin ve Rapor</h2>
             <p style="font-size: 12px; color: #666; margin-bottom: 1rem;">Vardiyaya gelmeden günlük izin alan personele puan girilir. Girilen puan personelin güncel puanına eklenir.</p>
             <div class="person-card" style="border-left: 5px solid #556B2F;">
                 <label style="font-size: 13px; font-weight: 600;">Personel</label>
